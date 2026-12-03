@@ -1,0 +1,77 @@
+{
+  "skills": {
+    "code-review-and-quality": {
+      "commit": "e997ac5b9a74eab332d5e9793bb38a38c8cfdd74",
+      "computedHash": "c04b5cb0f38ea3aec41b0219478124a9b38d467c3cecd82cdf0ad694d9403628",
+      "installMode": "copy",
+      "skillPath": "skills/code-review-and-quality/SKILL.md",
+      "source": "addyosmani/agent-skills",
+      "sourceType": "github"
+    },
+    "code-simplification": {
+      "commit": "e997ac5b9a74eab332d5e9793bb38a38c8cfdd74",
+      "computedHash": "48e59225ea45232623e47d35d4ac6028fb2f37a9fbbc0563313d67bab448f664",
+      "installMode": "copy",
+      "skillPath": "skills/code-simplification/SKILL.md",
+      "source": "addyosmani/agent-skills",
+      "sourceType": "github"
+    },
+    "context7-cli": {
+      "commit": "41dfa8dd375c206810eefdfd5e06f235a729de19",
+      "computedHash": "457b507354654aab4fb238bec9672adfad7c0185f510903e3954184113c9d3eb",
+      "installMode": "copy",
+      "skillPath": "skills/context7-cli/SKILL.md",
+      "source": "upstash/context7",
+      "sourceType": "github"
+    },
+    "playwright-best-practices": {
+      "commit": "0b75b5835a87de1fdd202ba965f3bc5a27738fdf",
+      "computedHash": "111e9d3e9d63dea34814120fb6583c0b28ee45371662801d8e8d8bdf4b05dcb0",
+      "installMode": "copy",
+      "skillPath": "playwright-best-practices/SKILL.md",
+      "source": "currents-dev/playwright-best-practices-skill",
+      "sourceType": "github"
+    },
+    "playwright-cli": {
+      "commit": "bca79d3697a752a0b7fbfaeb09bcff18b9dab0a2",
+      "computedHash": "54c3f1e47b2566ecc3a2c1515823f77f4609edfe8029351924311dafc0d2ba66",
+      "installMode": "copy",
+      "skillPath": "skills/playwright-cli/SKILL.md",
+      "source": "microsoft/playwright-cli",
+      "sourceType": "github"
+    },
+    "sentry-fix-issues": {
+      "commit": "9e5e851780c97bfe188c5b15382cd373c15127fb",
+      "computedHash": "627c531b7a55ff939cb68f4b3b96bf74fa115c6a1646cd5ac97a173963c3104a",
+      "installMode": "copy",
+      "skillPath": "skills-legacy/sentry-fix-issues/SKILL.md",
+      "source": "getsentry/sentry-for-ai",
+      "sourceType": "github"
+    },
+    "sentry-node-sdk": {
+      "commit": "9e5e851780c97bfe188c5b15382cd373c15127fb",
+      "computedHash": "9cd5be5a1ed743326ee20d2ec0252e74f2a538d8abb742bc6ddf8ff12183c0e6",
+      "installMode": "copy",
+      "skillPath": "skills-legacy/sentry-node-sdk/SKILL.md",
+      "source": "getsentry/sentry-for-ai",
+      "sourceType": "github"
+    },
+    "sentry-react-native-sdk": {
+      "commit": "9e5e851780c97bfe188c5b15382cd373c15127fb",
+      "computedHash": "813768127ad958dabd412109da2f22f647539e76335aa7cbe688dc7227d5fdad",
+      "installMode": "copy",
+      "skillPath": "skills-legacy/sentry-react-native-sdk/SKILL.md",
+      "source": "getsentry/sentry-for-ai",
+      "sourceType": "github"
+    },
+    "test-driven-development": {
+      "commit": "e997ac5b9a74eab332d5e9793bb38a38c8cfdd74",
+      "computedHash": "521e792df0e2def3e38141e5336fe642e1f3bda1991a4b8e7b7be131d9e4a113",
+      "installMode": "copy",
+      "skillPath": "skills/test-driven-development/SKILL.md",
+      "source": "addyosmani/agent-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

@@ -1,0 +1,248 @@
+// ============================================================================
+// TrackWise — Prisma Schema (PostgreSQL)
+// ============================================================================
+// Reglas financieras críticas:
+// 1. NUNCA usar Float para dinero. Todo monto monetario usa @db.Decimal(14, 2).
+// 2. Tipos de cambio usan @db.Decimal(10, 4) (precisión oficial BCN Nicaragua).
+// 3. Porcentajes e intereses usan @db.Decimal(5, 2).
+// 4. Cada transacción y plan en cuotas almacena moneda + exchangeRateSnapshot.
+// ============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Currency {
+  NIO
+  USD
+}
+
+enum IncomeFrequency {
+  WEEKLY
+  BIWEEKLY
+  MONTHLY
+  CUSTOM
+}
+
+enum AccountType {
+  CASH
+  BANK_ACCOUNT
+  SAVINGS
+  CREDIT_CARD
+}
+
+enum CategoryType {
+  INCOME
+  EXPENSE
+  DEBT
+  TRANSFER
+}
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+  CREDIT_CARD_PAYMENT
+  TRANSFER
+}
+
+enum InstallmentStatus {
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum ExchangeRateSource {
+  MANUAL
+  BCN_OFFICIAL
+  COMMERCIAL_BANK
+}
+
+enum IngestionSource {
+  MANUAL
+  TEXT_PASTE
+  STATEMENT_FILE
+}
+
+model User {
+  id                String   @id @default(uuid()) @db.Uuid
+  email             String   @unique @db.VarChar(255)
+  passwordHash      String   @map("password_hash") @db.VarChar(255)
+  fullName          String   @map("full_name") @db.VarChar(120)
+  preferredCurrency Currency @default(NIO) @map("preferred_currency")
+  baseExchangeRate  Decimal  @default(36.6243) @map("base_exchange_rate") @db.Decimal(10, 4)
+  refreshTokenHash  String?  @map("refresh_token_hash") @db.VarChar(255)
+  isActive          Boolean  @default(true) @map("is_active")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  incomeSources    IncomeSource[]
+  accounts         Account[]
+  categories       Category[]
+  transactions     Transaction[]
+  installmentPlans InstallmentPlan[]
+  exchangeRates    ExchangeRate[]
+
+  @@map("users")
+}
+
+model IncomeSource {
+  id              String          @id @default(uuid()) @db.Uuid
+  userId          String          @map("user_id") @db.Uuid
+  targetAccountId String?         @map("target_account_id") @db.Uuid
+  name            String          @db.VarChar(120)
+  amount          Decimal         @db.Decimal(14, 2)
+  currency        Currency
+  frequency       IncomeFrequency
+  /// Días del mes en que se recibe el pago (ej. [15, 30] para quincenal o [1] para mensual)
+  paymentDays     Int[]           @map("payment_days")
+  isActive        Boolean         @default(true) @map("is_active")
+  notes           String?         @db.VarChar(255)
+  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  targetAccount Account? @relation(fields: [targetAccountId], references: [id], onDelete: SetNull)
+
+  @@index([userId, isActive])
+  @@map("income_sources")
+}
+
+model Account {
+  id                String      @id @default(uuid()) @db.Uuid
+  userId            String      @map("user_id") @db.Uuid
+  name              String      @db.VarChar(120)
+  institution       String?     @db.VarChar(100)
+  type              AccountType
+  currency          Currency
+  /// En tarjetas de crédito representa la deuda actual; en efectivo/banco representa el saldo disponible.
+  balance           Decimal     @default(0.00) @db.Decimal(14, 2)
+  creditLimit       Decimal?    @map("credit_limit") @db.Decimal(14, 2)
+  cutOffDay         Int?        @map("cut_off_day")
+  paymentDueDay     Int?        @map("payment_due_day")
+  /// Tasa de interés anual o mensual (%) aplicable a saldo financiado
+  interestRate      Decimal?    @map("interest_rate") @db.Decimal(5, 2)
+  minimumPaymentPct Decimal?    @default(5.00) @map("minimum_payment_pct") @db.Decimal(5, 2)
+  color             String?     @db.VarChar(20)
+  icon              String?     @db.VarChar(50)
+  isArchived        Boolean     @default(false) @map("is_archived")
+  createdAt         DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user                    User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  incomeSources           IncomeSource[]
+  sourceTransactions      Transaction[]     @relation("SourceAccountTransactions")
+  destinationTransactions Transaction[]     @relation("DestinationAccountTransactions")
+  installmentPlans        InstallmentPlan[]
+
+  @@index([userId, type, isArchived])
+  @@map("accounts")
+}
+
+model Category {
+  id             String       @id @default(uuid()) @db.Uuid
+  userId         String?      @map("user_id") @db.Uuid
+  name           String       @db.VarChar(80)
+  type           CategoryType @default(EXPENSE)
+  icon           String       @db.VarChar(50)
+  color          String       @db.VarChar(20)
+  monthlyBudget  Decimal?     @map("monthly_budget") @db.Decimal(14, 2)
+  budgetCurrency Currency?    @map("budget_currency")
+  isSystem       Boolean      @default(false) @map("is_system")
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user             User?             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions     Transaction[]
+  installmentPlans InstallmentPlan[]
+
+  @@unique([userId, name, type])
+  @@index([userId, type])
+  @@map("categories")
+}
+
+model InstallmentPlan {
+  id                   String            @id @default(uuid()) @db.Uuid
+  userId               String            @map("user_id") @db.Uuid
+  accountId            String            @map("account_id") @db.Uuid
+  categoryId           String?           @map("category_id") @db.Uuid
+  description          String            @db.VarChar(200)
+  totalAmount          Decimal           @map("total_amount") @db.Decimal(14, 2)
+  currency             Currency
+  exchangeRateSnapshot Decimal           @map("exchange_rate_snapshot") @db.Decimal(10, 4)
+  installmentsCount    Int               @map("installments_count")
+  monthlyInstallment   Decimal           @map("monthly_installment") @db.Decimal(14, 2)
+  /// 0.00 para compras Tasa 0 (3, 6, 12 meses sin intereses)
+  interestRate         Decimal           @default(0.00) @map("interest_rate") @db.Decimal(5, 2)
+  paidInstallments     Int               @default(0) @map("paid_installments")
+  startDate            DateTime          @map("start_date") @db.Timestamptz(6)
+  nextDueDate          DateTime?         @map("next_due_date") @db.Timestamptz(6)
+  status               InstallmentStatus @default(ACTIVE)
+  createdAt            DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account      Account       @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  category     Category?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  transactions Transaction[]
+
+  @@index([userId, status])
+  @@index([accountId, status])
+  @@map("installment_plans")
+}
+
+model Transaction {
+  id                   String          @id @default(uuid()) @db.Uuid
+  userId               String          @map("user_id") @db.Uuid
+  accountId            String          @map("account_id") @db.Uuid
+  destinationAccountId String?         @map("destination_account_id") @db.Uuid
+  categoryId           String?         @map("category_id") @db.Uuid
+  installmentPlanId    String?         @map("installment_plan_id") @db.Uuid
+  installmentNumber    Int?            @map("installment_number")
+  type                 TransactionType
+  amount               Decimal         @db.Decimal(14, 2)
+  currency             Currency
+  exchangeRateSnapshot Decimal         @map("exchange_rate_snapshot") @db.Decimal(10, 4)
+  description          String?         @db.VarChar(255)
+  merchant             String?         @db.VarChar(120)
+  transactionDate      DateTime        @default(now()) @map("transaction_date") @db.Timestamptz(6)
+  isRecurring          Boolean         @default(false) @map("is_recurring")
+  recurrenceRule       String?         @map("recurrence_rule") @db.VarChar(100)
+  ingestionSource      IngestionSource @default(MANUAL) @map("ingestion_source")
+  rawIngestionText     String?         @map("raw_ingestion_text") @db.Text
+  createdAt            DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user               User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account            Account          @relation("SourceAccountTransactions", fields: [accountId], references: [id], onDelete: Cascade)
+  destinationAccount Account?         @relation("DestinationAccountTransactions", fields: [destinationAccountId], references: [id], onDelete: SetNull)
+  category           Category?        @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  installmentPlan    InstallmentPlan? @relation(fields: [installmentPlanId], references: [id], onDelete: SetNull)
+
+  @@index([userId, transactionDate(sort: Desc)])
+  @@index([accountId, transactionDate(sort: Desc)])
+  @@index([userId, type])
+  @@index([installmentPlanId])
+  @@map("transactions")
+}
+
+model ExchangeRate {
+  id             String             @id @default(uuid()) @db.Uuid
+  userId         String?            @map("user_id") @db.Uuid
+  baseCurrency   Currency           @default(USD) @map("base_currency")
+  targetCurrency Currency           @default(NIO) @map("target_currency")
+  rate           Decimal            @db.Decimal(10, 4)
+  source         ExchangeRateSource @default(MANUAL)
+  effectiveDate  DateTime           @default(now()) @map("effective_date") @db.Timestamptz(6)
+  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, effectiveDate(sort: Desc)])
+  @@index([effectiveDate(sort: Desc)])
+  @@map("exchange_rates")
+}
